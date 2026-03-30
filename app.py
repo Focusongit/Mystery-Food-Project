@@ -22,7 +22,9 @@ def init_driver():
 
 driver = init_driver()
 
+# -----------------------------------
 # Test Neo4j connection
+# -----------------------------------
 try:
     with driver.session() as session:
         session.run("RETURN 1")
@@ -40,39 +42,38 @@ def get_emoji(label, name):
 # -----------------------------------
 # Query Function
 # -----------------------------------
-def get_random_food():
+def get_random_food(avoid_list=[]):
     query = """
-    MATCH (m:MENU)
-    WITH m ORDER BY rand() LIMIT 1
+    MATCH (m:MENU)-[:COOKED_BY]->(method:METHOD)
+
+    WHERE NOT EXISTS {
+        MATCH (m)<-[:ADDED_TO]-(a:ADDON)
+        WHERE a.name IN $avoid_list
+    }
+
+    WITH m, method ORDER BY rand() LIMIT 1
 
     OPTIONAL MATCH (i:INGREDIENT)-[:USED_IN]->(m)
-    OPTIONAL MATCH (v:VEGETABLE)-[:PART_OF]->(m)
-    OPTIONAL MATCH (c:CARB)-[:BASE_OF]->(m)
-    OPTIONAL MATCH (method:METHOD)<-[:COOKED_BY]-(m)
 
     RETURN 
     m.name AS menu,
-    collect(DISTINCT i.name)[0] AS ingredient,
-    collect(DISTINCT v.name)[0] AS vegetable,
-    collect(DISTINCT c.name)[0] AS carb,
-    collect(DISTINCT method.name)[0] AS method
+    collect(DISTINCT i.name) AS ingredients,
+    method.name AS method
     """
 
     with driver.session() as session:
-        result = session.run(query)
-        record = result.single()
+        for _ in range(5):  # retry
+            result = session.run(query, avoid_list=avoid_list)
+            record = result.single()
 
-        if record:
-            return (
-                record["menu"],
-                record["ingredient"] or "?",
-                record["vegetable"] or "?",
-                record["carb"] or "?",
-                record["method"] or "?"
-            )
-        else:
-            return ("No Menu", "?", "?", "?", "?")
-        
+            if record:
+                return (
+                    record["menu"],
+                    record["ingredients"] or [],
+                    record["method"]
+                )
+
+        return ("No Menu Found 😢", [], "?")
 
 # -----------------------------------
 # Get nodes
@@ -101,20 +102,58 @@ st.write("")
 # -----------------------------------
 # Slot Machine Layout
 # -----------------------------------
-col1, col2, col3, col4 = st.columns([1.2, 1.2, 1.2, 1.2])
+col1, col2, col3 = st.columns(3)
 
-slot_meat = col1.empty()
-slot_veg = col2.empty()
-slot_carb = col3.empty()
-slot_method = col4.empty()
+slop_ing1 = col1.empty()
+slop_ing2 = col2.empty()
+slop_method = col3.empty()
 
-slot_meat.markdown("### ❓")
-slot_veg.markdown("### ❓")
-slot_carb.markdown("### ❓")
-slot_method.markdown("### ❓")
+slop_ing1.markdown("### ❓")
+slop_ing2.markdown("### ❓")
+slop_method.markdown("### ❓")
 
 st.write("")
 
+# -----------------------------------
+# Add "Mai-Ao" UI
+# -----------------------------------
+
+# get addon list from Neo4j
+def get_addons():
+    query = "MATCH (a:ADDON) RETURN a.name AS name"
+    with driver.session() as session:
+        return [r["name"] for r in session.run(query)]
+
+addons = get_addons()
+
+# -----------------------------------
+# user select unwanted
+# -----------------------------------
+
+st.markdown("""
+<style>
+/* Reduce space under your custom label */
+.custom-label {
+    margin-bottom: -10px;
+}
+
+/* Reduce space above multiselect */
+div[data-testid="stMultiSelect"] {
+    margin-top: -10px;
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+st.markdown("""
+<p class='custom-label' style='font-size:22px; font-weight:600; color:#FF4B4B;'>
+🙅‍♀️ Mai-Ao (I don't want...)⬇
+</p>
+""", unsafe_allow_html=True)
+
+avoid_list = st.multiselect("", addons)
+
+# avoid_list = st.multiselect("🙅‍♀️ Mai-Ao (I don't want...)⬇️", addons)
 
 # -----------------------------------
 # Random Button
@@ -127,39 +166,76 @@ if st.button("🎰 Random Menu"):
 
     for _ in range(25):
 
-        random_meat = random.choice(ingredients)
-        random_veg = random.choice(vegetables)
-        random_carb = random.choice(carbs)
-        random_method = random.choice(methods)
+        random_ing1 = random.choice(ingredients) if ingredients else "?"
+        random_ing2 = random.choice(ingredients) if ingredients else "?"
+        random_method = random.choice(methods) if methods else "?"
 
-        slot_meat.markdown(
-            f"<div style='{style}'>{get_emoji('INGREDIENT', random_meat)} {random_meat}</div>", unsafe_allow_html=True)
+        slop_ing1.markdown(
+            f"<div style='{style}'>{get_emoji('INGREDIENT', random_ing1)} {random_ing1}</div>",
+            unsafe_allow_html=True)
 
-        slot_veg.markdown(
-            f"<div style='{style}'>{get_emoji('VEGETABLE', random_veg)} {random_veg}</div>", unsafe_allow_html=True)
+        slop_ing2.markdown(
+            f"<div style='{style}'>{get_emoji('INGREDIENT', random_ing2)} {random_ing2}</div>",
+            unsafe_allow_html=True)
 
-        slot_carb.markdown(
-            f"<div style='{style}'>{get_emoji('CARB', random_carb)} {random_carb}</div>", unsafe_allow_html=True)
-
-        slot_method.markdown(
-            f"<div style='{style}'>{get_emoji('METHOD', random_method)} {random_method}</div>", unsafe_allow_html=True)
+        slop_method.markdown(
+            f"<div style='{style}'>{get_emoji('METHOD', random_method)} {random_method}</div>",
+            unsafe_allow_html=True)
 
         time.sleep(0.05)
 
 
     # 🔥 Real data from Neo4j
-    menu, meat, veg, carb, method = get_random_food()
+    menu, ingredients, method = get_random_food(avoid_list)
 
-    emoji_meat = get_emoji("INGREDIENT", meat)
-    emoji_veg = get_emoji("VEGETABLE", veg)
-    emoji_carb = get_emoji("CARB", carb)
+    # pick 2 ingredients from SAME menu
+    if len(ingredients) >= 2:
+        ing1, ing2 = random.sample(ingredients, 2)
+    elif len(ingredients) == 1:
+        ing1 = ing2 = ingredients[0]
+    else:
+        ing1 = ing2 = "?"
+
+    emoji_ing1 = get_emoji("INGREDIENT", ing1)
+    emoji_ing2 = get_emoji("INGREDIENT", ing2)
     emoji_method = get_emoji("METHOD", method)
 
     # style = "text-align:center; font-size:22px; font-weight:bold;"
 
-    slot_meat.markdown(f"<div style='{style}'>{emoji_meat} {meat}</div>", unsafe_allow_html=True)
-    slot_veg.markdown(f"<div style='{style}'>{emoji_veg} {veg}</div>", unsafe_allow_html=True)
-    slot_carb.markdown(f"<div style='{style}'>{emoji_carb} {carb}</div>", unsafe_allow_html=True)
-    slot_method.markdown(f"<div style='{style}'>{emoji_method} {method}</div>", unsafe_allow_html=True)
+    if menu == "No Menu Found 😢":
+        st.error("No menu matches your preferences 😭 Try removing some filters")
+    else:
+        st.markdown(
+            f"<h2 style='text-align:center;color:green;'>✨ {menu} ✨</h2>",
+            unsafe_allow_html=True
+        )
 
-    st.success(f"✨ {menu} ✨")
+    slop_ing1.markdown(f"<div style='{style}'>{emoji_ing1} {ing1}</div>", unsafe_allow_html=True)
+    slop_ing2.markdown(f"<div style='{style}'>{emoji_ing2} {ing2}</div>", unsafe_allow_html=True)
+    slop_method.markdown(f"<div style='{style}'>{emoji_method} {method}</div>", unsafe_allow_html=True)
+
+
+# -----------------------------------
+# Test
+# -----------------------------------
+
+import time
+
+start = time.time()
+with driver.session() as session:
+    result = session.run("""
+    MATCH (m:MENU)
+    WHERE NOT EXISTS {
+        MATCH (m)<-[:USED_IN]-(i:INGREDIENT)
+        WHERE i.name IN ['กระเทียม', 'พริก']}
+    AND NOT EXISTS {
+        MATCH (m)<-[:ADDED_TO]-(a:ADDON)
+        WHERE a.name IN ['กระเทียม', 'พริก']}
+    RETURN DISTINCT m.name
+    LIMIT 10
+    """).data()
+end = time.time()
+
+print("Neo4j Result:", result)
+print("Neo4j Time:", end - start)
+
