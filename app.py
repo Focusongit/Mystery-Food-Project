@@ -219,23 +219,23 @@ if st.button("🎰 Random Menu"):
 # Test
 # -----------------------------------
 
-import time
+# import time
 
-start = time.time()
-with driver.session() as session:
-    result = session.run("""
-    MATCH (m:MENU)
-    WHERE NOT EXISTS {
-        MATCH (m)<-[:USED_IN]-(i:INGREDIENT)
-        WHERE i.name IN ['กระเทียม', 'พริก']}
-    AND NOT EXISTS {
-        MATCH (m)<-[:ADDED_TO]-(a:ADDON)
-        WHERE a.name IN ['กระเทียม', 'พริก']}
-    RETURN DISTINCT m.name
-    LIMIT 10
-    """).data()
-end = time.time()
+# start = time.time()
+# with driver.session() as session:
+#     result = session.run("""
+#     MATCH (m:MENU)
+#     WHERE NOT EXISTS {
+#         MATCH (m)<-[:USED_IN]-(i:INGREDIENT)
+#         WHERE i.name IN ['กระเทียม', 'พริก']}
+#     AND NOT EXISTS {
+#         MATCH (m)<-[:ADDED_TO]-(a:ADDON)
+#         WHERE a.name IN ['กระเทียม', 'พริก']}
+#     RETURN DISTINCT m.name
+#     LIMIT 10
+#     """).data()
+# end = time.time()
 
-print("Neo4j Result:", result)
-print("Neo4j Time:", end - start)
+# print("Neo4j Result:", result)
+# print("Neo4j Time:", end - start)
 
