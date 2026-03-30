@@ -12,9 +12,9 @@ st.set_page_config(page_title="Mystery Food", page_icon="🍳", layout="centered
 # -----------------------------------
 # Neo4j Connection
 # -----------------------------------
-URI = "neo4j://localhost:7687"
+URI = "bolt://127.0.0.1:7687"
 USERNAME = "neo4j"
-PASSWORD = "hedorigin"   # 🔥 change this
+PASSWORD = "hedorigin"
 
 @st.cache_resource
 def init_driver():
@@ -86,8 +86,6 @@ def get_nodes(label):
         return [r["name"] for r in result]
 
 ingredients = get_nodes("INGREDIENT")
-vegetables = get_nodes("VEGETABLE")
-carbs = get_nodes("CARB")
 methods = get_nodes("METHOD")
 
 
