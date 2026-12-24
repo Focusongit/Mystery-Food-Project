@@ -41,7 +41,7 @@ We benchmarked Neo4j against a relational database. SQL was faster for simple qu
 | File | Description |
 |---|---|
 | `app.py` | Streamlit web app |
-| `import-data.py` | Imports the CSV into Neo4j |
+| `import_data.py` | Imports the CSV into Neo4j |
 | `ui_config.py` | Emoji mapping for ingredients and methods |
 | `food2_clean.csv` | Cleaned menu dataset |
 
@@ -66,7 +66,7 @@ pip install streamlit neo4j pandas
 
 ### 3. Configure the connection
 
-In both `import-data.py` and `app.py`, update:
+In both `import_data.py` and `app.py`, update:
 
 ```python
 URI = "bolt://127.0.0.1:7687"
@@ -79,7 +79,7 @@ PASSWORD = "your_password"
 Make sure `food2_clean.csv` is in the same folder, then run:
 
 ```bash
-python import-data.py
+python import_data.py
 ```
 
 ### 5. Run the application
