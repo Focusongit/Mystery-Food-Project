@@ -45,37 +45,63 @@ We benchmarked Neo4j against a relational database. SQL was faster for simple qu
 | `ui_config.py` | Emoji mapping for ingredients and methods |
 | `food2_clean.csv` | Cleaned menu dataset |
 
-## Getting Started
+## How to Run
 
-1. Clone the repository
+### 1. Install requirements
 
-   ```bash
-   git clone https://github.com/Focusongit/Mystery-Food-Project.git
-   cd Mystery-Food-Project
-   ```
+Make sure Python is installed, then clone the repository and install the libraries:
 
-2. Install the dependencies
+```bash
+git clone https://github.com/Focusongit/Mystery-Food-Project.git
+cd Mystery-Food-Project
+pip install streamlit neo4j pandas
+```
 
-   ```bash
-   pip install streamlit neo4j pandas
-   ```
+### 2. Set up the Neo4j database
 
-3. Create and start a local database in Neo4j Desktop (`bolt://127.0.0.1:7687`).
+- Open Neo4j Desktop
+- Create a local database
+- Set the username to `neo4j` and choose your own password
+- Start the database and check that its status is **RUNNING**
 
-4. Set `USERNAME` and `PASSWORD` in both `import-data.py` and `app.py` to match your database.
+### 3. Configure the connection
 
-5. Import the data
+In both `import-data.py` and `app.py`, update:
 
-   ```bash
-   python import-data.py
-   ```
+```python
+URI = "bolt://127.0.0.1:7687"
+USERNAME = "neo4j"
+PASSWORD = "your_password"
+```
 
-6. Run the app and open http://localhost:8501
+### 4. Import the data
 
-   ```bash
-   streamlit run app.py
-   ```
+Make sure `food2_clean.csv` is in the same folder, then run:
 
-## Team
+```bash
+python import-data.py
+```
+
+### 5. Run the application
+
+```bash
+streamlit run app.py
+```
+
+The app opens automatically at http://localhost:8501
+
+### 6. How to use
+
+- Select the add-on items you don't want in **Mai-Ao**
+- Click **Random Menu**
+- The app generates a menu based on your preferences
+
+### Notes
+
+- Neo4j must be running
+- If the connection fails, check the password and port (7687)
+- If no menu appears, remove some filter options
+
+##Team
 
 Developed as a team project in 2026.
